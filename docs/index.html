@@ -80,7 +80,10 @@
 <section class="hero teaser">
   <div class="container is-max-desktop">
     <div class="hero-body">
-      <img src="./static/images/teaser.png" alt="GHOST teaser" style="width:100%;">
+      <video id="teaser" autoplay muted loop playsinline controls preload="auto"
+             poster="./static/images/poster.jpg" style="width:100%;">
+        <source src="./static/videos/ghost_1080p.mp4" type="video/mp4">
+      </video>
       <h2 class="subtitle has-text-centered">
         Given a set of multi-view, <b>unsynchronized</b>, <b>uncalibrated</b> videos, GHOST synchronizes them
         and reconstructs the scene and the humans in a shared, metric world.
