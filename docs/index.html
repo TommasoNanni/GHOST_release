@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="description"
+        content="GHOST: multi-view human reconstruction from unsynchronized, uncalibrated videos.">
+  <meta name="keywords" content="GHOST, human mesh recovery, multi-view, synchronization, 3D reconstruction">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GHOST: Geometric Human Out-of-sync Spatio-Temporal Reconstruction</title>
+
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro"
+        rel="stylesheet">
+
+  <link rel="stylesheet" href="./static/css/bulma.min.css">
+  <link rel="stylesheet" href="./static/css/fontawesome.all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="./static/css/index.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👻</text></svg>">
+
+  <script defer src="./static/js/fontawesome.all.min.js"></script>
+
+  <style>
+    .results-table { margin: 0 auto; }
+    .results-table th, .results-table td { text-align: center !important; }
+    .results-table td:first-child, .results-table th:first-child { text-align: left !important; }
+    .results-table tr.ours { background-color: #f0f6fc; }
+    .caption { font-size: 0.95rem; color: #4a4a4a; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+
+<section class="hero">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <h1 class="title is-1 publication-title">GHOST: Geometric Human Out-of-sync Spatio-Temporal Reconstruction</h1>
+          <div class="is-size-5 publication-authors">
+            <span class="author-block">Tommaso Nanni,</span>
+            <span class="author-block">Sunghwan Hong,</span>
+            <span class="author-block">Marc Pollefeys</span>
+          </div>
+
+          <div class="is-size-5 publication-authors">
+            <span class="author-block">ETH Zurich</span>
+          </div>
+
+          <div class="column has-text-centered">
+            <div class="publication-links">
+              <!-- Paper link. TODO: replace with the arXiv PDF URL. -->
+              <span class="link-block">
+                <a href="#" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fas fa-file-pdf"></i></span>
+                  <span>Paper</span>
+                </a>
+              </span>
+              <!-- arXiv link. TODO: replace with the arXiv abstract URL. -->
+              <span class="link-block">
+                <a href="#" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="ai ai-arxiv"></i></span>
+                  <span>arXiv</span>
+                </a>
+              </span>
+              <!-- Code link. -->
+              <span class="link-block">
+                <a href="https://github.com/TommasoNanni/GHOST_release"
+                   class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fab fa-github"></i></span>
+                  <span>Code (coming soon)</span>
+                </a>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="hero teaser">
+  <div class="container is-max-desktop">
+    <div class="hero-body">
+      <img src="./static/images/teaser.png" alt="GHOST teaser" style="width:100%;">
+      <h2 class="subtitle has-text-centered">
+        Given a set of multi-view, <b>unsynchronized</b>, <b>uncalibrated</b> videos, GHOST synchronizes them
+        and reconstructs the scene and the humans in a shared, metric world.
+      </h2>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <!-- Abstract. -->
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Abstract</h2>
+        <div class="content has-text-justified">
+          <p>
+            Virtually every multi-view human reconstruction method assumes its input videos are already
+            synchronized &mdash; true in a genlocked studio, but not in the casual multi-view setting.
+            We introduce GHOST, a method for multi-view human reconstruction from unsynchronized videos.
+            GHOST estimates every body independently per view, so the input frames need not correspond
+            to the same instant, and the temporal offsets can be recovered afterwards from the estimated
+            poses themselves, through a geodesic distance between per-person body poses across views,
+            with a mean error below one frame and without any hardware assumption. Only then does fusion
+            happen, through a geodesic median, with scene geometry estimated separately and used to place
+            the result in a shared, metric world.
+          </p>
+          <p>
+            Every component is either a frozen off-the-shelf model or a deterministic geometric step, so
+            GHOST generalizes across datasets without task-specific training or per-scene optimization of
+            cameras and bodies. Aggregating in this way across views matches or exceeds heavier
+            alternatives, including optimization-based methods, reducing PA-MPJPE on RICH from 35.0 to
+            25.4&nbsp;mm compared to DuoMo and outperforming CHROMM on RICH world placement metrics. On
+            Ego-Exo4D and EgoHumans, GHOST exceeds HSfM's fully optimized output on every metric and
+            improves over CHROMM on pose accuracy, at closely comparable single-frame world placement.
+          </p>
+        </div>
+      </div>
+    </div>
+    <!--/ Abstract. -->
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <!-- Method. -->
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-full-width">
+        <h2 class="title is-3">Method</h2>
+        <img src="./static/images/pipeline.png" alt="GHOST pipeline" style="width:100%;">
+        <div class="content has-text-justified caption">
+          <p>
+            Per-view body parameters are extracted by frozen off-the-shelf models and feed the temporal
+            synchronization stage and the aggregation step, while camera pose and metric scale are estimated
+            separately after synchronization and used to place the aggregated body in a shared metric world.
+            Blue boxes represent the frozen foundation models, orange boxes the deterministic algorithms.
+          </p>
+        </div>
+      </div>
+    </div>
+    <!--/ Method. -->
+
+    <!-- Synchronization. -->
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-full-width">
+        <h2 class="title is-3">Temporal Synchronization</h2>
+        <img src="./static/images/sync_metrics.png" alt="Synchronization results" style="width:100%;">
+        <div class="content has-text-justified caption">
+          <p>
+            Synchronization performance on 18 RICH and 14 EgoHumans scenes. GHOST recovers temporal offsets
+            from the estimated body poses alone, with a mean absolute error below one frame at every
+            difficulty level, while VisualSync &mdash; even when given ground-truth cameras &mdash; is less
+            accurate and loses coverage as the maximum offset grows.
+          </p>
+        </div>
+      </div>
+    </div>
+    <!--/ Synchronization. -->
+
+    <!-- Qualitative. -->
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-full-width">
+        <h2 class="title is-3">Qualitative Results</h2>
+        <img src="./static/images/qualitative1.png" alt="Qualitative results on EgoHumans" style="width:100%;">
+        <img src="./static/images/qualitative2.png" alt="Qualitative results on RICH" style="width:100%; margin-top:1rem;">
+        <div class="content has-text-justified caption">
+          <p>
+            Two scenes from EgoHumans (top) and RICH (bottom). Left: four input views at the same real
+            instant, labelled with their frame index; border colour identifies the camera. Right: the
+            reconstruction, with ground-truth silhouettes in white and scene geometry as a point cloud.
+            The timelines show the unsynchronized videos (left) and the same videos after synchronization,
+            with the frames aligned (right).
+          </p>
+        </div>
+      </div>
+    </div>
+    <!--/ Qualitative. -->
+
+    <!-- Quantitative. -->
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-full-width">
+        <h2 class="title is-3">Quantitative Results</h2>
+
+        <h3 class="title is-4">RICH</h3>
+        <div class="table-container">
+          <table class="table is-narrow is-hoverable results-table">
+            <thead>
+              <tr><th>Method</th><th>Input</th><th>PA &darr;</th><th>WA &darr;</th><th>W &darr;</th><th>RTE &darr;</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>WHAM</td><td>Mono</td><td>44.3</td><td>108.4</td><td>196.1</td><td>4.5</td></tr>
+              <tr><td>Human3R</td><td>Mono</td><td>&ndash;</td><td>110.0</td><td>184.9</td><td>3.3</td></tr>
+              <tr><td>UniSH</td><td>Mono</td><td>&ndash;</td><td>118.1</td><td>183.2</td><td>4.8</td></tr>
+              <tr><td>DuoMo</td><td>Mono</td><td><u>35.0</u></td><td>53.5</td><td>80.4</td><td><u>1.3</u></td></tr>
+              <tr><td>CHROMM</td><td>Multi</td><td>&ndash;</td><td><u>53.1</u></td><td><u>79.0</u></td><td>1.4</td></tr>
+              <tr class="ours"><td><b>GHOST (ours)</b></td><td>Multi</td><td><b>25.4</b></td><td><b>46.8</b></td><td><b>66.9</b></td><td><b>0.98</b></td></tr>
+              <tr class="ours"><td>GHOST (desync)</td><td>Multi</td><td>26.9</td><td>48.0</td><td>71.6</td><td>1.12</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="content has-text-justified caption">
+          <p>
+            Metrics in millimetres; RTE in %. <b>Bold</b>: best, <u>underline</u>: second best.
+            GHOST (desync) applies random offsets (&delta;<sub>max</sub> = 75 frames) and runs synchronization
+            first; it is excluded from the ranking.
+          </p>
+        </div>
+
+        <h3 class="title is-4" style="margin-top:2rem;">EgoHumans and Ego-Exo4D</h3>
+        <div class="table-container">
+          <table class="table is-narrow is-hoverable results-table">
+            <thead>
+              <tr><th></th><th colspan="3">EgoHumans</th><th colspan="2">Ego-Exo4D</th></tr>
+              <tr><th>Method</th><th>W&dagger; &darr;</th><th>GA &darr;</th><th>PA &darr;</th><th>W&dagger; &darr;</th><th>PA &darr;</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>HSfM (init)</td><td>4.28</td><td>0.51</td><td>0.06</td><td>5.80</td><td>0.08</td></tr>
+              <tr><td>HSfM<sup>*</sup></td><td>1.04</td><td>0.21</td><td><u>0.05</u></td><td>0.50</td><td>0.07</td></tr>
+              <tr><td>HAMSt3R</td><td>3.80</td><td>0.42</td><td>0.14</td><td>0.51</td><td>0.09</td></tr>
+              <tr><td>CHROMM</td><td><b>0.51</b></td><td><u>0.15</u></td><td><u>0.05</u></td><td><b>0.26</b></td><td><u>0.06</u></td></tr>
+              <tr class="ours"><td><b>GHOST (ours)</b></td><td><u>0.59</u></td><td><b>0.12</b></td><td><b>0.03</b></td><td><u>0.29</u></td><td><b>0.05</b></td></tr>
+              <tr class="ours"><td>GHOST (desync)</td><td>0.63</td><td>0.13</td><td>0.03</td><td>&ndash;</td><td>&ndash;</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="content has-text-justified caption">
+          <p>
+            Metrics in metres. <sup>*</sup>: after per-scene optimization. GHOST requires no per-scene
+            optimization and achieves the best pose accuracy on both benchmarks.
+          </p>
+        </div>
+      </div>
+    </div>
+    <!--/ Quantitative. -->
+  </div>
+</section>
+
+<section class="section" id="BibTeX">
+  <div class="container is-max-desktop content">
+    <h2 class="title">BibTeX</h2>
+    <pre><code>@article{nanni2026ghost,
+  author  = {Nanni, Tommaso and Hong, Sunghwan and Pollefeys, Marc},
+  title   = {GHOST: Geometric Human Out-of-sync Spatio-Temporal Reconstruction},
+  journal = {arXiv preprint},
+  year    = {2026},
+}</code></pre>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <div class="content has-text-centered">
+          <p>
+            This website is licensed under a <a rel="license"
+              href="http://creativecommons.org/licenses/by-sa/4.0/">Creative
+              Commons Attribution-ShareAlike 4.0 International License</a>.
+            Template borrowed from <a href="https://github.com/nerfies/nerfies.github.io">Nerfies</a>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
