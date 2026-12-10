@@ -18,13 +18,106 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👻</text></svg>">
 
   <script defer src="./static/js/fontawesome.all.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 
   <style>
+    :root {
+      --bg: #F0EEE9;
+      --text: #2A1E1E;
+      --text-2: #6B5E5A;
+      --neutral: #6B7280;
+      --accent: #7A1F3D;
+      --accent-2: #B48AA8;
+      --surface: #E3DCD8;
+      --surface-2: #E6DFDB;
+      --border: #D8CFCB;
+      --highlight: #C9A84C;
+    }
+
+    html, body { background-color: var(--bg); color: var(--text); }
+    .title, .content h1, .content h2, .content h3, .content h4,
+    strong, b, .table th, .table thead th { color: var(--text); }
+    .subtitle, .publication-authors, .publication-authors a { color: var(--text-2) !important; }
+    a { color: var(--accent); }
+    a:hover { color: var(--accent-2); }
+    hr { background-color: var(--border); }
+
+    /* Title accent and venue badge */
+    .publication-title .ghost-word { color: var(--accent); }
+    .venue-badge {
+      display: inline-block; margin-top: 0.75rem;
+      padding: 0.25rem 0.9rem; border-radius: 999px;
+      background-color: var(--highlight); color: var(--text);
+      font-family: 'Google Sans', sans-serif; font-weight: 700; letter-spacing: 0.04em;
+    }
+
+    /* Link buttons */
+    .button.is-dark { background-color: var(--accent); color: var(--bg); border-color: transparent; }
+    .button.is-dark:hover, .button.is-dark.is-hovered { background-color: #651933; color: var(--bg); }
+    .button.is-dark:focus { box-shadow: 0 0 0 0.125em rgba(122, 31, 61, 0.25); }
+
+    /* Media */
+    #teaser, #paper-video { border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
+
+    /* Interactive 3D */
+    #rrd-container { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 8px;
+                     overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
+    #rrd-container > video, #rrd-container > canvas { position: absolute; inset: 0; width: 100%; height: 100%;
+                     border: 0; object-fit: cover; }
+    #rrd-container > canvas { cursor: grab; touch-action: none; }
+    #rrd-container > canvas:active { cursor: grabbing; }
+    .gv-root .gv-ui {
+      position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px;
+      padding: 6px 10px; border-radius: 999px; background: rgba(240, 238, 233, 0.88);
+      border: 1px solid var(--border); backdrop-filter: blur(6px); font-family: 'Google Sans', sans-serif;
+    }
+    .gv-btn {
+      flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer;
+      background: transparent; color: var(--neutral); display: grid; place-items: center; font-size: 0.85rem;
+    }
+    .gv-btn:hover { background: var(--surface); color: var(--text); }
+    .gv-btn.is-on { color: var(--accent); }
+    .gv-play { background: var(--accent); color: var(--bg) !important; }
+    .gv-play:hover { background: #651933; }
+    .gv-slider { flex: 1; accent-color: var(--accent); min-width: 60px; }
+    .gv-frame { flex: none; font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 0.85rem;
+                min-width: 70px; text-align: right; white-space: pre; }
+    #rrd-container > video.gv-inputs {
+      position: absolute; inset: auto; top: 12px; right: 12px; width: 28%; height: auto; object-fit: contain; border-radius: 6px;
+      border: 1px solid var(--border); box-shadow: 0 2px 10px rgba(42, 30, 30, 0.15); pointer-events: none;
+    }
+    .gv-hint {
+      position: absolute; top: 12px; left: 12px; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem;
+      background: rgba(240, 238, 233, 0.88); color: var(--text-2); transition: opacity 0.6s; pointer-events: none;
+    }
+    .gv-hint.is-hidden { opacity: 0; }
+    @media (max-width: 600px) { #rrd-container > video.gv-inputs { width: 40%; } .gv-frame { display: none; } }
+
+    /* Tables */
+    .table { background-color: transparent; color: var(--text); }
+    .table td, .table th { border-color: var(--border); }
+    .table.is-hoverable tbody tr:not(.is-selected):hover { background-color: var(--surface-2); }
     .results-table { margin: 0 auto; }
     .results-table th, .results-table td { text-align: center !important; }
     .results-table td:first-child, .results-table th:first-child { text-align: left !important; }
-    .results-table tr.ours { background-color: #f0f6fc; }
-    .caption { font-size: 0.95rem; color: #4a4a4a; margin-top: 0.5rem; }
+    .results-table tr.ours, .table.is-hoverable tbody tr.ours:hover { background-color: var(--surface); }
+    .results-table tr.ours td:first-child b { color: var(--accent); }
+
+    .caption { font-size: 0.95rem; color: var(--text-2); margin-top: 0.5rem; }
+
+    /* BibTeX */
+    .content pre { background-color: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
+
+    /* Footer */
+    .footer { background-color: var(--surface); color: var(--neutral); border-top: 1px solid var(--border); }
+    .footer a { color: var(--accent); }
   </style>
 </head>
 <body>
@@ -34,7 +127,7 @@
     <div class="container is-max-desktop">
       <div class="columns is-centered">
         <div class="column has-text-centered">
-          <h1 class="title is-1 publication-title">GHOST: Geometric Human Out-of-sync Spatio-Temporal Reconstruction</h1>
+          <h1 class="title is-1 publication-title"><span class="ghost-word">GHOST</span>: Geometric Human Out-of-sync Spatio-Temporal Reconstruction</h1>
           <div class="is-size-5 publication-authors">
             <span class="author-block">Tommaso Nanni,</span>
             <span class="author-block">Sunghwan Hong,</span>
@@ -44,6 +137,8 @@
           <div class="is-size-5 publication-authors">
             <span class="author-block">ETH Zurich</span>
           </div>
+
+          <div class="venue-badge">3DV 2027</div>
 
           <div class="column has-text-centered">
             <div class="publication-links">
@@ -80,9 +175,8 @@
 <section class="hero teaser">
   <div class="container is-max-desktop">
     <div class="hero-body">
-      <video id="teaser" autoplay muted loop playsinline controls preload="auto"
-             poster="./static/images/poster.jpg" style="width:100%;">
-        <source src="./static/videos/ghost_1080p.mp4" type="video/mp4">
+      <video id="teaser" autoplay muted loop playsinline preload="auto" style="width:100%;">
+        <source src="./static/videos/ghost_loop.mp4" type="video/mp4">
       </video>
       <h2 class="subtitle has-text-centered">
         Given a set of multi-view, <b>unsynchronized</b>, <b>uncalibrated</b> videos, GHOST synchronizes them
@@ -123,6 +217,18 @@
       </div>
     </div>
     <!--/ Abstract. -->
+
+    <!-- Paper video. -->
+    <div class="columns is-centered has-text-centered" style="margin-top:2rem;">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Video</h2>
+        <video id="paper-video" controls playsinline preload="metadata"
+               poster="./static/images/poster.jpg" style="width:100%;">
+          <source src="./static/videos/ghost_1080p.mp4" type="video/mp4">
+        </video>
+      </div>
+    </div>
+    <!--/ Paper video. -->
   </div>
 </section>
 
@@ -180,6 +286,35 @@
       </div>
     </div>
     <!--/ Qualitative. -->
+
+    <!-- Interactive 3D. -->
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-full-width">
+        <h2 class="title is-3">Interactive 3D</h2>
+        <div class="content has-text-justified caption">
+          <p>
+            GHOST reconstruction of RICH <i>Gym_013_burpee4</i> from four unsynchronized views: the fused
+            body, the estimated cameras and the scene point cloud in a shared metric world. Click
+            <b>Explore in 3D</b> to orbit the scene and scrub through time; the inset shows the four input
+            views at the current frame.
+          </p>
+        </div>
+        <div id="rrd-container">
+          <video id="flyover" autoplay muted loop playsinline preload="metadata"
+                 poster="./static/images/flyover_poster.jpg">
+            <source src="./static/videos/flyover_gym.mp4" type="video/mp4">
+          </video>
+        </div>
+        <div style="margin-top:1rem;">
+          <button id="rrd-load" class="button is-dark is-rounded">
+            <span class="icon"><i class="fas fa-cube"></i></span>
+            <span>Explore in 3D</span>
+          </button>
+          <p id="rrd-note" class="caption">Loads about 35&nbsp;MB of data.</p>
+        </div>
+      </div>
+    </div>
+    <!--/ Interactive 3D. -->
 
     <!-- Quantitative. -->
     <div class="columns is-centered has-text-centered">
@@ -243,11 +378,11 @@
 <section class="section" id="BibTeX">
   <div class="container is-max-desktop content">
     <h2 class="title">BibTeX</h2>
-    <pre><code>@article{nanni2026ghost,
-  author  = {Nanni, Tommaso and Hong, Sunghwan and Pollefeys, Marc},
-  title   = {GHOST: Geometric Human Out-of-sync Spatio-Temporal Reconstruction},
-  journal = {arXiv preprint},
-  year    = {2026},
+    <pre><code>@inproceedings{nanni2027ghost,
+  author    = {Nanni, Tommaso and Hong, Sunghwan and Pollefeys, Marc},
+  title     = {GHOST: Geometric Human Out-of-sync Spatio-Temporal Reconstruction},
+  booktitle = {International Conference on 3D Vision (3DV)},
+  year      = {2027},
 }</code></pre>
   </div>
 </section>
@@ -268,6 +403,32 @@
     </div>
   </div>
 </footer>
+
+<script type="module">
+  // Load the interactive GHOST viewer on demand (data from tools/export_viewer_data.py).
+  import { startViewer } from './static/js/ghost_viewer.js';
+
+  const btn = document.getElementById('rrd-load');
+  const note = document.getElementById('rrd-note');
+  const container = document.getElementById('rrd-container');
+
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    const label = btn.querySelector('span:last-child');
+    try {
+      await startViewer(container, './static/viewer/', {
+        onProgress: (p) => { label.textContent = `Loading… ${Math.round(p * 100)}%`; },
+      });
+      btn.style.display = 'none';
+      note.style.display = 'none';
+    } catch (err) {
+      console.error(err);
+      note.textContent = 'Could not load the 3D viewer: ' + err;
+      label.textContent = 'Explore in 3D';
+      btn.disabled = false;
+    }
+  });
+</script>
 
 </body>
 </html>
