@@ -100,15 +100,21 @@
     .gv-hint.is-hidden { opacity: 0; }
     @media (max-width: 600px) { #rrd-container > video.gv-inputs { width: 40%; } .gv-frame { display: none; } }
 
-    /* Tables */
-    .table { background-color: transparent; color: var(--text); }
-    .table td, .table th { border-color: var(--border); }
-    .table.is-hoverable tbody tr:not(.is-selected):hover { background-color: var(--surface-2); }
-    .results-table { margin: 0 auto; }
-    .results-table th, .results-table td { text-align: center !important; }
-    .results-table td:first-child, .results-table th:first-child { text-align: left !important; }
-    .results-table tr.ours, .table.is-hoverable tbody tr.ours:hover { background-color: var(--surface); }
-    .results-table tr.ours td:first-child b { color: var(--accent); }
+    .scene-picker { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0.5rem 0 1rem; }
+    .scene-tab {
+      font-family: 'Google Sans', sans-serif; font-size: 0.9rem; cursor: pointer;
+      padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border);
+      background: transparent; color: var(--text);
+    }
+    .scene-tab:hover { background: var(--surface-2); }
+    .scene-tab.is-active { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+    .scene-tab .scene-ds { font-weight: 700; margin-right: 4px; color: var(--accent); }
+    .scene-tab.is-active .scene-ds { color: var(--highlight); }
+    .scene-tab:disabled { opacity: 0.6; cursor: progress; }
+    .gv-loading {
+      position: absolute; inset: 0; display: grid; place-items: center; background: rgba(240, 238, 233, 0.75);
+      font-family: 'Google Sans', sans-serif; color: var(--text-2);
+    }
 
     .caption { font-size: 0.95rem; color: var(--text-2); margin-top: 0.5rem; }
 
@@ -241,32 +247,17 @@
         <img src="./static/images/pipeline.png" alt="GHOST pipeline" style="width:100%;">
         <div class="content has-text-justified caption">
           <p>
-            Per-view body parameters are extracted by frozen off-the-shelf models and feed the temporal
-            synchronization stage and the aggregation step, while camera pose and metric scale are estimated
-            separately after synchronization and used to place the aggregated body in a shared metric world.
-            Blue boxes represent the frozen foundation models, orange boxes the deterministic algorithms.
+            Per-view body parameters are extracted from the unsynchronized input videos by frozen off-the-shelf
+            models and used to temporally synchronize the videos. Once synchronized, two branches run in
+            parallel: the per-view bodies are aggregated into a single multi-view pose and shape, while scene
+            geometry, camera poses and metric scale are estimated from the synchronized frames. Both are then
+            combined to place the aggregated bodies in a shared metric world. Blue boxes represent the frozen
+            foundation models, orange boxes the deterministic algorithms.
           </p>
         </div>
       </div>
     </div>
     <!--/ Method. -->
-
-    <!-- Synchronization. -->
-    <div class="columns is-centered has-text-centered">
-      <div class="column is-full-width">
-        <h2 class="title is-3">Temporal Synchronization</h2>
-        <img src="./static/images/sync_metrics.png" alt="Synchronization results" style="width:100%;">
-        <div class="content has-text-justified caption">
-          <p>
-            Synchronization performance on 18 RICH and 14 EgoHumans scenes. GHOST recovers temporal offsets
-            from the estimated body poses alone, with a mean absolute error below one frame at every
-            difficulty level, while VisualSync &mdash; even when given ground-truth cameras &mdash; is less
-            accurate and loses coverage as the maximum offset grows.
-          </p>
-        </div>
-      </div>
-    </div>
-    <!--/ Synchronization. -->
 
     <!-- Qualitative. -->
     <div class="columns is-centered has-text-centered">
@@ -293,85 +284,28 @@
         <h2 class="title is-3">Interactive 3D</h2>
         <div class="content has-text-justified caption">
           <p>
-            GHOST reconstruction of RICH <i>Gym_013_burpee4</i> from four unsynchronized views: the fused
-            body, the estimated cameras and the scene point cloud in a shared metric world. Click
-            <b>Explore in 3D</b> to orbit the scene and scrub through time; the inset shows the four input
-            views at the current frame.
+            GHOST reconstructions from four unsynchronized views: the fused bodies, the estimated cameras and
+            the scene point cloud in a shared metric world. Pick a scene, then orbit it and scrub through
+            time; the inset shows the input views at the current frame, framed in the colour of their camera.
+            For computational reasons, the scene point cloud is aggregated over time into a single static
+            cloud.
           </p>
         </div>
-        <div id="rrd-container">
-          <video id="flyover" autoplay muted loop playsinline preload="metadata"
-                 poster="./static/images/flyover_poster.jpg">
-            <source src="./static/videos/flyover_gym.mp4" type="video/mp4">
-          </video>
+        <div class="scene-picker" role="tablist" aria-label="Scene">
+          <button class="scene-tab is-active" role="tab" data-scene="rich_gym">
+            <span class="scene-ds">RICH</span> Gym &middot; burpee</button>
+          <button class="scene-tab" role="tab" data-scene="rich_overfence">
+            <span class="scene-ds">RICH</span> Parking lot &middot; over fence</button>
+          <button class="scene-tab" role="tab" data-scene="egohumans_lego">
+            <span class="scene-ds">EgoHumans</span> Lego &middot; 3 people</button>
+          <button class="scene-tab" role="tab" data-scene="egohumans_basketball">
+            <span class="scene-ds">EgoHumans</span> Basketball &middot; 3 people</button>
         </div>
-        <div style="margin-top:1rem;">
-          <button id="rrd-load" class="button is-dark is-rounded">
-            <span class="icon"><i class="fas fa-cube"></i></span>
-            <span>Explore in 3D</span>
-          </button>
-          <p id="rrd-note" class="caption">Loads about 35&nbsp;MB of data.</p>
-        </div>
+        <div id="rrd-container"><div class="gv-loading">Loading…</div></div>
+        <p id="rrd-note" class="caption" style="display:none;"></p>
       </div>
     </div>
     <!--/ Interactive 3D. -->
-
-    <!-- Quantitative. -->
-    <div class="columns is-centered has-text-centered">
-      <div class="column is-full-width">
-        <h2 class="title is-3">Quantitative Results</h2>
-
-        <h3 class="title is-4">RICH</h3>
-        <div class="table-container">
-          <table class="table is-narrow is-hoverable results-table">
-            <thead>
-              <tr><th>Method</th><th>Input</th><th>PA &darr;</th><th>WA &darr;</th><th>W &darr;</th><th>RTE &darr;</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>WHAM</td><td>Mono</td><td>44.3</td><td>108.4</td><td>196.1</td><td>4.5</td></tr>
-              <tr><td>Human3R</td><td>Mono</td><td>&ndash;</td><td>110.0</td><td>184.9</td><td>3.3</td></tr>
-              <tr><td>UniSH</td><td>Mono</td><td>&ndash;</td><td>118.1</td><td>183.2</td><td>4.8</td></tr>
-              <tr><td>DuoMo</td><td>Mono</td><td><u>35.0</u></td><td>53.5</td><td>80.4</td><td><u>1.3</u></td></tr>
-              <tr><td>CHROMM</td><td>Multi</td><td>&ndash;</td><td><u>53.1</u></td><td><u>79.0</u></td><td>1.4</td></tr>
-              <tr class="ours"><td><b>GHOST (ours)</b></td><td>Multi</td><td><b>25.4</b></td><td><b>46.8</b></td><td><b>66.9</b></td><td><b>0.98</b></td></tr>
-              <tr class="ours"><td>GHOST (desync)</td><td>Multi</td><td>26.9</td><td>48.0</td><td>71.6</td><td>1.12</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="content has-text-justified caption">
-          <p>
-            Metrics in millimetres; RTE in %. <b>Bold</b>: best, <u>underline</u>: second best.
-            GHOST (desync) applies random offsets (&delta;<sub>max</sub> = 75 frames) and runs synchronization
-            first; it is excluded from the ranking.
-          </p>
-        </div>
-
-        <h3 class="title is-4" style="margin-top:2rem;">EgoHumans and Ego-Exo4D</h3>
-        <div class="table-container">
-          <table class="table is-narrow is-hoverable results-table">
-            <thead>
-              <tr><th></th><th colspan="3">EgoHumans</th><th colspan="2">Ego-Exo4D</th></tr>
-              <tr><th>Method</th><th>W&dagger; &darr;</th><th>GA &darr;</th><th>PA &darr;</th><th>W&dagger; &darr;</th><th>PA &darr;</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>HSfM (init)</td><td>4.28</td><td>0.51</td><td>0.06</td><td>5.80</td><td>0.08</td></tr>
-              <tr><td>HSfM<sup>*</sup></td><td>1.04</td><td>0.21</td><td><u>0.05</u></td><td>0.50</td><td>0.07</td></tr>
-              <tr><td>HAMSt3R</td><td>3.80</td><td>0.42</td><td>0.14</td><td>0.51</td><td>0.09</td></tr>
-              <tr><td>CHROMM</td><td><b>0.51</b></td><td><u>0.15</u></td><td><u>0.05</u></td><td><b>0.26</b></td><td><u>0.06</u></td></tr>
-              <tr class="ours"><td><b>GHOST (ours)</b></td><td><u>0.59</u></td><td><b>0.12</b></td><td><b>0.03</b></td><td><u>0.29</u></td><td><b>0.05</b></td></tr>
-              <tr class="ours"><td>GHOST (desync)</td><td>0.63</td><td>0.13</td><td>0.03</td><td>&ndash;</td><td>&ndash;</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="content has-text-justified caption">
-          <p>
-            Metrics in metres. <sup>*</sup>: after per-scene optimization. GHOST requires no per-scene
-            optimization and achieves the best pose accuracy on both benchmarks.
-          </p>
-        </div>
-      </div>
-    </div>
-    <!--/ Quantitative. -->
   </div>
 </section>
 
@@ -405,29 +339,61 @@
 </footer>
 
 <script type="module">
-  // Load the interactive GHOST viewer on demand (data from tools/export_viewer_data.py).
+  // Interactive GHOST viewer with a scene picker (data from tools/export_viewer_data.py).
+  // The first scene loads by itself when the section comes close to the screen.
   import { startViewer } from './static/js/ghost_viewer.js';
 
-  const btn = document.getElementById('rrd-load');
   const note = document.getElementById('rrd-note');
   const container = document.getElementById('rrd-container');
+  const tabs = [...document.querySelectorAll('.scene-tab')];
 
-  btn.addEventListener('click', async () => {
-    btn.disabled = true;
-    const label = btn.querySelector('span:last-child');
+  let current = tabs.find((t) => t.classList.contains('is-active')).dataset.scene;
+  let viewer = null;
+  let loading = false;
+
+  function setTabs(active, disabled) {
+    tabs.forEach((t) => {
+      t.disabled = disabled;
+      t.classList.toggle('is-active', t.dataset.scene === active);
+      t.setAttribute('aria-selected', t.dataset.scene === active);
+    });
+  }
+
+  async function load(scene) {
+    if (loading) return;
+    loading = true;
+    setTabs(scene, true);
+    note.style.display = 'none';
+    if (viewer) { viewer.dispose(); viewer = null; }
+    container.innerHTML = '';
+    const overlay = document.createElement('div');
+    overlay.className = 'gv-loading';
+    container.appendChild(overlay);
     try {
-      await startViewer(container, './static/viewer/', {
-        onProgress: (p) => { label.textContent = `Loading… ${Math.round(p * 100)}%`; },
+      viewer = await startViewer(container, `./static/viewer/${scene}/`, {
+        onProgress: (p) => { overlay.textContent = `Loading… ${Math.round(p * 100)}%`; },
       });
-      btn.style.display = 'none';
-      note.style.display = 'none';
+      current = scene;
     } catch (err) {
       console.error(err);
+      container.innerHTML = '';
       note.textContent = 'Could not load the 3D viewer: ' + err;
-      label.textContent = 'Explore in 3D';
-      btn.disabled = false;
+      note.style.display = '';
+    } finally {
+      loading = false;
+      setTabs(current, false);
     }
-  });
+  }
+
+  tabs.forEach((t) => t.addEventListener('click', () => {
+    if (t.dataset.scene !== current || !viewer) load(t.dataset.scene);
+  }));
+
+  // Start loading the first scene shortly before the viewer scrolls into view.
+  const io = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) { io.disconnect(); load(current); }
+  }, { rootMargin: '400px 0px' });
+  io.observe(container);
 </script>
 
 </body>

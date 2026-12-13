@@ -63,7 +63,8 @@ export async function startViewer(container, baseUrl, { onProgress } = {}) {
   const V = meta.body.vertex_count;
 
   // ---- download binaries with a shared progress bar -------------------------
-  const total = meta.cloud.count * 9 + meta.body.face_count * 6 + F * V * 6;
+  const P = meta.people.length;
+  const total = meta.cloud.count * 9 + meta.body.face_count * 6 + P * F * V * 6;
   let loaded = 0;
   const tick = (b) => { loaded += b; onProgress && onProgress(Math.min(1, loaded / total)); };
   const [cloudBuf, facesBuf, vertsBuf] = await Promise.all([
@@ -106,7 +107,15 @@ export async function startViewer(container, baseUrl, { onProgress } = {}) {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
+    // Colours are stored as sRGB; three.js expects linear vertex colours and re-encodes on output,
+    // so convert here or the cloud comes out washed out.
+    const lut = new Float32Array(256);
+    for (let i = 0; i < 256; i++) lut[i] = THREE.ColorManagement.colorSpaceToWorking
+      ? new THREE.Color().setRGB(i / 255, 0, 0, THREE.SRGBColorSpace).r
+      : Math.pow(i / 255, 2.2);
+    const col = new Float32Array(N * 3);
+    for (let i = 0; i < N * 3; i++) col[i] = lut[rgb[i]];
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const m = new THREE.PointsMaterial({
       size: meta.cloud.radius * 2.4,
       vertexColors: true,
@@ -117,31 +126,41 @@ export async function startViewer(container, baseUrl, { onProgress } = {}) {
     world.add(new THREE.Points(g, m));
   }
 
-  // ---- body -----------------------------------------------------------------
+  // ---- people ---------------------------------------------------------------
+  // body_verts.bin is int16 [person][frame][vertex][xyz], quantized to meta.body.min/max.
   const verts = new Int16Array(vertsBuf);
   const blo = meta.body.min, bhi = meta.body.max;
-  const bodyGeom = new THREE.BufferGeometry();
-  const bodyPos = new Float32Array(V * 3);
-  bodyGeom.setAttribute('position', new THREE.BufferAttribute(bodyPos, 3));
-  bodyGeom.setIndex(new THREE.BufferAttribute(new Uint16Array(facesBuf), 1));
-  const [br, bg, bb] = meta.body.color;
-  const body = new THREE.Mesh(bodyGeom, new THREE.MeshStandardMaterial({
-    color: new THREE.Color(`rgb(${br},${bg},${bb})`),
-    roughness: 0.6,
-    metalness: 0.0,
-    side: THREE.DoubleSide,
-  }));
-  world.add(body);
+  const faces = new THREE.BufferAttribute(new Uint16Array(facesBuf), 1);
+  const people = meta.people.map((person) => {
+    const geom = new THREE.BufferGeometry();
+    const pos = new Float32Array(V * 3);
+    geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geom.setIndex(faces);
+    const [r, g, b] = person.color;
+    const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({
+      color: new THREE.Color(`rgb(${r},${g},${b})`),
+      roughness: 0.6,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }));
+    world.add(mesh);
+    return { ...person, geom, pos, mesh };
+  });
 
-  function setBody(f) {
-    const off = f * V * 3;
-    for (let i = 0; i < V * 3; i++) {
-      const a = i % 3;
-      bodyPos[i] = blo[a] + ((verts[off + i] + 32768) / 65535) * (bhi[a] - blo[a]);
-    }
-    bodyGeom.attributes.position.needsUpdate = true;
-    bodyGeom.computeVertexNormals();
-    bodyGeom.computeBoundingSphere();
+  function setBodies(f) {
+    people.forEach((p, pi) => {
+      const on = !p.present || p.present[f];
+      p.mesh.visible = !!on;
+      if (!on) return;
+      const off = (pi * F + f) * V * 3;
+      for (let i = 0; i < V * 3; i++) {
+        const a = i % 3;
+        p.pos[i] = blo[a] + ((verts[off + i] + 32768) / 65535) * (bhi[a] - blo[a]);
+      }
+      p.geom.attributes.position.needsUpdate = true;
+      p.geom.computeVertexNormals();
+      p.geom.computeBoundingSphere();
+    });
   }
 
   // ---- camera frustums -------------------------------------------------------
@@ -180,17 +199,20 @@ export async function startViewer(container, baseUrl, { onProgress } = {}) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
 
-  setBody(0);
+  setBodies(0);
   setCams(0);
   function homeView() {
     world.updateMatrixWorld();
-    const s = bodyGeom.boundingSphere;
-    const target = s.center.clone().applyMatrix4(world.matrixWorld);
-    // Start from behind the first camera, raised a little, looking at the person.
-    const c0 = cams[0].poses[0];
+    // Frame all visible people from behind the first camera, raised a little.
+    const box = new THREE.Box3();
+    people.forEach((p) => { if (p.mesh.visible) box.expandByObject(p.mesh); });
+    const target = box.getCenter(new THREE.Vector3());
+    const spread = Math.max(1, box.getSize(new THREE.Vector3()).length());
+    const c0 = cams[0].poses.find((x) => x);
     const eye = new THREE.Vector3(...c0.t).applyMatrix4(world.matrixWorld);
     const dir = eye.clone().sub(target).setY(0).normalize();
-    camera.position.copy(target).addScaledVector(dir, 6.0).add(new THREE.Vector3(0, 3.0, 0));
+    const dist = 4.0 + 1.5 * spread;
+    camera.position.copy(target).addScaledVector(dir, dist).add(new THREE.Vector3(0, dist * 0.5, 0));
     controls.target.copy(target);
     controls.update();
   }
@@ -233,7 +255,7 @@ export async function startViewer(container, baseUrl, { onProgress } = {}) {
 
   function show(f) {
     frame = f;
-    setBody(f);
+    setBodies(f);
     setCams(f);
     slider.value = f;
     label.textContent = `${String(f + 1).padStart(3, ' ')} / ${F}`;
@@ -254,12 +276,13 @@ export async function startViewer(container, baseUrl, { onProgress } = {}) {
   };
   toggle('.gv-toggle-cams', (on) => cams.forEach((c) => { c.line.visible = on; }));
   toggle('.gv-toggle-inputs', (on) => { inputs.style.display = on ? '' : 'none'; });
-  window.addEventListener('keydown', (e) => {
+  const onKey = (e) => {
     if (!container.matches(':hover')) return;
     if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
     if (e.code === 'ArrowRight') { setPlaying(false); show((frame + 1) % F); }
     if (e.code === 'ArrowLeft') { setPlaying(false); show((frame - 1 + F) % F); }
-  });
+  };
+  window.addEventListener('keydown', onKey);
 
   function resize() {
     const w = container.clientWidth, h = container.clientHeight;
@@ -267,7 +290,8 @@ export async function startViewer(container, baseUrl, { onProgress } = {}) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
-  new ResizeObserver(resize).observe(container);
+  const ro = new ResizeObserver(resize);
+  ro.observe(container);
   resize();
 
   const clock = new THREE.Clock();
@@ -285,4 +309,25 @@ export async function startViewer(container, baseUrl, { onProgress } = {}) {
     controls.update();
     renderer.render(scene, camera);
   });
+
+  return {
+    // Free GPU memory and listeners before loading another scene into the same container.
+    dispose() {
+      renderer.setAnimationLoop(null);
+      window.removeEventListener('keydown', onKey);
+      ro.disconnect();
+      controls.dispose();
+      scene.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+          if (o.material.map) o.material.map.dispose();
+          o.material.dispose();
+        }
+      });
+      renderer.dispose();
+      inputs.removeAttribute('src');
+      inputs.load();
+      container.innerHTML = '';
+    },
+  };
 }
